@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.1](https://github.com/salute-developers/giga-edge-enhance/compare/v1.0.0...v1.0.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **android:** cache Gradle dependencies and use the Google Cloud Maven Central mirror ([413969e](https://github.com/salute-developers/giga-edge-enhance/commit/413969e2e902879dbd4a0daf43f0c2a39adf46f1))
+* **ci:** fetch public sources anonymously and derive the Pages base from the repository ([9217c88](https://github.com/salute-developers/giga-edge-enhance/commit/9217c88321c516d66ff54a8f2c3920708fab97b3))
+* **cmake:** support parent-provided ONNX Runtime in subprojects ([cf2ecd7](https://github.com/salute-developers/giga-edge-enhance/commit/cf2ecd7a48b3b064b0d28a515669556e7285e23d))
+* **onnx:** retain default environment for process lifetime ([5a8f05e](https://github.com/salute-developers/giga-edge-enhance/commit/5a8f05e9158565f33dbf49ab6f69691c9d55f7a9))
+* **python:** preserve wheel interpreters and select the active backend configuration ([32fdd7b](https://github.com/salute-developers/giga-edge-enhance/commit/32fdd7b46b82e9ff2dd4271083e0037904a712df))
+* **python:** resolve bundled engine DLLs during Windows wheel repair ([750c6e0](https://github.com/salute-developers/giga-edge-enhance/commit/750c6e0cfbc5f01f286eea001e4387ffe143682f))
+* **release:** use the v1.0.0 baseline from master ([6bdb23f](https://github.com/salute-developers/giga-edge-enhance/commit/6bdb23f01843173f629524f9d1825b9141b5b728))
+* repair CI tooling, Linux wheels and Web worker startup ([cdceeca](https://github.com/salute-developers/giga-edge-enhance/commit/cdceeca9d4b287a8a3326ec80b3e929cc1cf72ab))
+* **security:** restrict Pages publication to trusted pushes and limit CI credentials ([d26deca](https://github.com/salute-developers/giga-edge-enhance/commit/d26decab42226c32f41565e10d58c136fb51d0b3))
+* **windows:** fix native builds and tests ([5d82396](https://github.com/salute-developers/giga-edge-enhance/commit/5d8239676cecded0f01f61ae797c266db4b4fe69))
+* **windows:** install fmt DLL alongside the CLI ([5d7b5ae](https://github.com/salute-developers/giga-edge-enhance/commit/5d7b5aeb422a117021c3019d7c619fff1880fd8e))
+
 ## 1.0.0
 
 - Stream speech enhancement with the `fast8`, `quality48`, and `hybrid48` models.
