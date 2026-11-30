@@ -5,8 +5,8 @@ inputs:
     description: Exact platform preset prefix shared by both engines.
     required: true
   toolchain-identity:
-    description: Identity of the required native toolchain.
-    required: true
+    description: Identity of the Linux toolchain image. Host jobs resolve their local toolchain.
+    default: ''
   toolchain-image:
     description: Required manylinux image on Linux.
     default: ''
@@ -28,26 +28,58 @@ inputs:
 runs:
   using: composite
   steps:
+    - uses: ./.github/actions/setup-cache
+      with:
+        preset: python-wheels
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+    - uses: ./.github/actions/verify-lfs
+    - uses: docker/login-action@v4
+      if: runner.os == 'Linux'
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.token }}
+    - id: host
+      if: runner.os != 'Linux'
+      uses: ./.github/actions/setup-host-toolchain
     - uses: ./.github/actions/setup-dependency
       with:
         target: ${{ inputs.preset-prefix }}-onnx
-        toolchain-identity: ${{ inputs.toolchain-identity }}
+        toolchain-identity: ${{ inputs.toolchain-identity || steps.host.outputs.identity }}
         token: ${{ inputs.token }}
     - uses: ./.github/actions/setup-dependency
       with:
         target: ${{ inputs.preset-prefix }}-tflite
-        toolchain-identity: ${{ inputs.toolchain-identity }}
+        toolchain-identity: ${{ inputs.toolchain-identity || steps.host.outputs.identity }}
         token: ${{ inputs.token }}
+    - name: Activate MSVC x64 for Windows wheels
+      if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      with:
+        arch: x64
+    - name: Configure Ninja and sccache for Windows wheels
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        choco install sccache --version=0.19.0 --yes --no-progress
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Get-Command cl.exe, link.exe, ninja.exe, sccache.exe | Format-Table Name, Source
+        # Ninja honors CMake compiler launchers. cl keeps the native SDK's MSVC ABI.
+        'CMAKE_GENERATOR=Ninja' >> $env:GITHUB_ENV
+        'CC=cl' >> $env:GITHUB_ENV
+        'CXX=cl' >> $env:GITHUB_ENV
     - name: Build and repair Python wheels
-      shell: bash
+      shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
       env:
-        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity }}
+        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity || steps.host.outputs.identity }}
         GEE_CONTAINER_IMAGE_PYTHON: ${{ inputs.toolchain-image }}
       run: python tools/build python-wheels
     - name: Test installed repaired wheels
       shell: bash
       env:
-        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity }}
+        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity || steps.host.outputs.identity }}
         GEE_CONTAINER_IMAGE_PYTHON: ${{ inputs.toolchain-image }}
       run: python tools/test python-wheels
     - name: Build source distribution
@@ -58,13 +90,13 @@ runs:
       if: inputs.source-distribution == 'true'
       shell: bash
       env:
-        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity }}
+        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity || steps.host.outputs.identity }}
         GEE_CONTAINER_IMAGE_PYTHON: ${{ inputs.toolchain-image }}
       run: python tools/test python-sdist
     - name: Verify products and write manifest
       shell: bash
       env:
-        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity }}
+        GEE_TOOLCHAIN_IDENTITY: ${{ inputs.toolchain-identity || steps.host.outputs.identity }}
       run: python tools/package python-wheels
     - uses: actions/upload-artifact@v7
       if: success() && inputs.upload-artifacts == 'true'

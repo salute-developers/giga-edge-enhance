@@ -53,7 +53,7 @@ DEPENDENCY_TARGETS = (
     *ANDROID_DEPENDENCY_TARGETS,
 )
 DEPENDENCY_GROUPS = ("android", "web", "ios", "macos", "windows")
-CACHE_TARGETS = (*CMAKE_PRESETS, *ANDROID_DEPENDENCY_TARGETS, "android", "ios")
+CACHE_TARGETS = (*CMAKE_PRESETS, *ANDROID_DEPENDENCY_TARGETS, "android", "ios", "python-wheels")
 
 
 def _workflow_parser(command: str, targets: tuple[str, ...]) -> argparse.ArgumentParser:

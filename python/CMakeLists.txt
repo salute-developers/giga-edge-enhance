@@ -16,11 +16,26 @@ if(multi_config)
   set(backend_config_args --config "$<CONFIG>")
 endif()
 
+# Strawberry Perl's patch can abort on the large RNNoise patch. Prefer Git's
+# copy on Windows without adding its Unix tools ahead of the MSVC linker.
+if(CMAKE_HOST_WIN32 AND NOT PATCH_EXECUTABLE)
+  find_package(Git QUIET)
+  if(Git_FOUND)
+    cmake_path(GET GIT_EXECUTABLE PARENT_PATH git_bin)
+    find_program(PATCH_EXECUTABLE patch
+      HINTS "${git_bin}/../usr/bin" "${git_bin}/../../usr/bin"
+      NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+  endif()
+endif()
+if(PATCH_EXECUTABLE)
+  set(backend_patch_arg "-DPATCH_EXECUTABLE:FILEPATH=${PATCH_EXECUTABLE}")
+endif()
+
 foreach(backend IN LISTS GEE_PYTHON_COMPONENTS)
   if(NOT backend MATCHES "^(onnx|tflite|dsp)$")
     message(FATAL_ERROR "Unknown Python backend: ${backend}")
   endif()
-  set(backend_args)
+  set(backend_args ${backend_patch_arg})
   set(backend_targets _${backend})
   if(GEE_PYTHON_BUILD_TEST_REFERENCE AND backend STREQUAL "dsp")
     list(APPEND backend_targets gee_python_components_reference)
