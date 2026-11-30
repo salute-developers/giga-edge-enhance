@@ -15,6 +15,31 @@ class CliTest(unittest.TestCase):
             cli.ci_main(["image-key", "native"])
         self.assertEqual(output.getvalue(), "digest\n")
 
+    def test_wheel_cache_shares_sources_and_isolates_compiler_outputs(self):
+        def keys(target):
+            output = io.StringIO()
+            with mock.patch("sys.stdout", output):
+                cli.ci_main(["cache-key", target])
+            return dict(line.split("=", 1) for line in output.getvalue().splitlines())
+
+        wheel_scopes = set()
+        for system, arch, preset in (
+            ("Linux", "x86_64", "python-release-onnx"),
+            ("Darwin", "arm64", "macos-arm64-release-onnx"),
+            ("Darwin", "x86_64", "macos-x86_64-release-onnx"),
+            ("Windows", "AMD64", "windows-x64-release-onnx"),
+        ):
+            with self.subTest(preset=preset), \
+                 mock.patch("platform.system", return_value=system), \
+                 mock.patch("platform.machine", return_value=arch):
+                native, wheels = keys(preset), keys("python-wheels")
+                self.assertEqual(native["source_cache_key"], wheels["source_cache_key"])
+                wheel_scopes.add(wheels["compiler_cache_restore_key"])
+                for producer, consumer in ((native, wheels), (wheels, native)):
+                    self.assertFalse(producer["compiler_cache_key_prefix"].startswith(
+                        consumer["compiler_cache_restore_key"]))
+        self.assertEqual(len(wheel_scopes), 4)
+
     def test_restore_requires_archive(self):
         with self.assertRaises(SystemExit):
             cli.ci_main(["restore-deps", "native-release-onnx"])

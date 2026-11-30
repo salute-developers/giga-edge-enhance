@@ -20,7 +20,12 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from infra.dependencies import find_prebuilt_dependency, prepare_dependency
-from infra.execution import ensure_container_image, run
+from infra.execution import (
+    compiler_cache_environment,
+    ensure_container_image,
+    print_compiler_cache_stats,
+    run,
+)
 from infra.identity import dependency_toolchain_identity
 from workflow import environment_python, interpreter_key
 
@@ -147,6 +152,15 @@ def configure() -> None:
         execute([sys.executable, "-m", "pip", "install", "delvewheel==1.11.2"])
 
 
+def wheel_cache_environment(target: str) -> dict[str, str]:
+    environment = compiler_cache_environment(container=target == "linux")
+    if target == "linux":
+        environment["CCACHE_UMASK"] = "002"
+    elif target == "windows":
+        environment["SCCACHE_BASEDIRS"] = os.environ.get("SCCACHE_BASEDIRS", str(ROOT))
+    return environment
+
+
 def build() -> None:
     target = target_platform()
     for preset in presets(target):
@@ -158,6 +172,9 @@ def build() -> None:
     environment.setdefault(
         "GEE_TOOLCHAIN_IDENTITY", dependency_toolchain_identity(presets(target)[0])
     )
+    cache_stage = "python" if target == "linux" else None
+    cache_environment = wheel_cache_environment(target)
+    environment.update(cache_environment)
     project = Path("/project") if target == "linux" else ROOT
     cmake_args = shlex.split(environment.get("CMAKE_ARGS", ""))
     cmake_args.extend(["-C", str(project / f"out/python/wheels/dependencies-{target}.cmake")])
@@ -168,13 +185,20 @@ def build() -> None:
     )
     environment["CIBW_ENVIRONMENT_PASS_LINUX"] = (
         "CMAKE_ARGS CPM_SOURCE_CACHE GEE_TOOLCHAIN_IDENTITY "
-        "CMAKE_BUILD_PARALLEL_LEVEL EMCC_CORES CCACHE_MAXSIZE SCCACHE_CACHE_SIZE"
+        "CMAKE_BUILD_PARALLEL_LEVEL EMCC_CORES CCACHE_MAXSIZE SCCACHE_CACHE_SIZE "
+        "CCACHE_DIR CCACHE_BASEDIR CCACHE_NOHASHDIR CCACHE_UMASK"
     )
     if target == "linux":
+        # Create the shared cache as the runner before the container starts as root.
+        (ROOT / "out/cache/compiler/ccache").mkdir(parents=True, exist_ok=True)
         # cibuildwheel builds as root, while cached sources belong to the runner.
         # Keep Git's exception scoped to this container's environment.
         environment.update(
-            GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*"
+            GIT_CONFIG_COUNT="1",
+            GIT_CONFIG_KEY_0="safe.directory",
+            GIT_CONFIG_VALUE_0="*",
+            CCACHE_DIR="/project/out/cache/compiler/ccache",
+            CCACHE_BASEDIR="/project",
         )
         environment[
             "CIBW_ENVIRONMENT_PASS_LINUX"
@@ -216,20 +240,34 @@ def build() -> None:
             # Exact dependencies, generated consumers and compiler caches stay in
             # one explicit shared mount, outside the copied source inputs.
             mount = shlex.quote(f"{ROOT / 'out'}:/project/out")
-            environment["CIBW_CONTAINER_ENGINE"] = f"docker; create_args: --volume {mount}"
-        execute(
-            [
-                sys.executable,
-                "-m",
-                "cibuildwheel",
-                "--platform",
-                target,
-                "--output-dir",
-                str(output_directory),
-            ],
-            cwd=project_directory,
-            environment=environment,
-        )
+            # Keep cibuildwheel's root UID; share the sdist runner's GID so both
+            # builders can update the group-writable ccache objects.
+            group = os.getgid() if hasattr(os, "getgid") else 0
+            environment["CIBW_CONTAINER_ENGINE"] = (
+                f"docker; create_args: --user=0:{group} --volume {mount}"
+            )
+        report_cache = environment.get("CI")
+        if report_cache:
+            print("Before building Python wheels", flush=True)
+            print_compiler_cache_stats(cache_stage, cache_environment)
+        try:
+            execute(
+                [
+                    sys.executable,
+                    "-m",
+                    "cibuildwheel",
+                    "--platform",
+                    target,
+                    "--output-dir",
+                    str(output_directory),
+                ],
+                cwd=project_directory,
+                environment=environment,
+            )
+        finally:
+            if report_cache:
+                print("After building Python wheels", flush=True)
+                print_compiler_cache_stats(cache_stage, cache_environment)
         if source_state() != source:
             raise SystemExit("Sources changed during the wheel build; rebuild before testing")
         wheels = []

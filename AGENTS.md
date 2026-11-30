@@ -172,6 +172,12 @@ blocker. Do not silently substitute a weaker check.
   temporary build environments.
 - On Windows, delvewheel must resolve and inspect the engine DLLs staged in
   `giga_edge_enhance/lib`, where the installed SDK loads them at runtime.
+- Keep separate macOS arm64 and x86_64 wheels so each package is tested on its
+  native runner. Each wheel job shares a compiler cache across CPython versions.
+  macOS and manylinux use ccache. The manylinux source-distribution build uses
+  the same mounted cache as the wheels. Windows uses Ninja with x64 MSVC to
+  enable sccache and prefers GNU patch from Git for Windows because older
+  Strawberry Perl versions of patch abort on the RNNoise patch.
 
 ## Web rules
 

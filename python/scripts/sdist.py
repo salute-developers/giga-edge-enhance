@@ -21,12 +21,14 @@ from wheels import (
     digest,
     environment_python,
     execute,
+    print_compiler_cache_stats,
     reference_root,
     presets,
     run,
     source_state,
     target_platform,
     test_one,
+    wheel_cache_environment,
     write_dependency_cache,
 )
 
@@ -135,14 +137,21 @@ def test() -> None:
     # earlier success available to the packaging gate for the same archive.
     (WORKSPACE / "sdist-test.json").unlink(missing_ok=True)
     if target_platform() == "linux":
-        run(
-            ["/opt/python/cp313-cp313/bin/python", "python/scripts/sdist.py", "test-inside"],
-            container_stage="python",
-            additional_mounts=((ROOT, "/project"),),
-            environment={
-                "GEE_TOOLCHAIN_IDENTITY": dependency_toolchain_identity(presets("linux")[0])
-            },
-        )
+        cache_environment = wheel_cache_environment("linux")
+        try:
+            run(
+                ["/opt/python/cp313-cp313/bin/python", "python/scripts/sdist.py", "test-inside"],
+                container_stage="python",
+                additional_mounts=((ROOT, "/project"),),
+                environment={
+                    **cache_environment,
+                    "GEE_TOOLCHAIN_IDENTITY": dependency_toolchain_identity(presets("linux")[0]),
+                },
+            )
+        finally:
+            if os.environ.get("CI"):
+                print("After testing Python source archive", flush=True)
+                print_compiler_cache_stats("python", cache_environment)
     else:
         test_inside()
 

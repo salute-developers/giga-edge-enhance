@@ -33,7 +33,8 @@ jobs:
               - '.github/scripts/promote-release-assets.js'
               - '.github/scripts/promote-release-assets.test.js'
               - '.github/workflows/release-assets.yml'
-              - '.github/workflows/python-wheels.yml'
+              - '.github/actions/build-test-python/action.yml'
+              - '.github/workflows/ci.yml'
       - name: Run infrastructure unit tests
         if: steps.changes.outputs.infra == 'true'
         env:

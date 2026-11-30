@@ -105,11 +105,60 @@ def test_missing_backend_cannot_be_promoted(distribution_tools, tmp_path):
         distribution_tools.audit_wheel(wheel)
 
 
+@pytest.mark.parametrize("target", ["macos", "windows"])
+def test_host_wheel_build_and_statistics_use_the_restored_compiler_cache(
+    distribution_tools, monkeypatch, tmp_path, target
+):
+    from infra import execution
+
+    tools = distribution_tools
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.delenv("SCCACHE_BASEDIRS", raising=False)
+    monkeypatch.setattr(tools, "ROOT", tmp_path)
+    monkeypatch.setattr(execution, "ROOT", tmp_path)
+    monkeypatch.setattr(tools, "PRODUCTS", tmp_path / "products")
+    monkeypatch.setattr(tools, "WORKSPACE", tmp_path / "state")
+    monkeypatch.setattr(tools, "target_platform", lambda: target)
+    monkeypatch.setattr(tools, "find_prebuilt_dependency", lambda *args: tmp_path)
+    monkeypatch.setattr(tools, "dependency_toolchain_identity", lambda preset: "test-toolchain")
+    monkeypatch.setattr(tools, "source_state", lambda: {})
+    monkeypatch.setattr(tools, "audit_wheel", lambda path: None)
+    observed = []
+
+    def execute(command, *, cwd, environment):
+        assert "cibuildwheel" in command and cwd == tmp_path
+        output = Path(command[command.index("--output-dir") + 1])
+        output.mkdir()
+        (output / "test.whl").write_bytes(b"test fixture")
+        observed.append(("build", environment))
+
+    def stats(container_stage, environment):
+        assert container_stage is None
+        observed.append(("stats", environment))
+
+    monkeypatch.setattr(tools, "execute", execute)
+    monkeypatch.setattr(tools, "print_compiler_cache_stats", stats)
+    tools.build()
+
+    assert [event for event, _ in observed] == ["stats", "build", "stats"]
+    for _, environment in observed:
+        assert Path(environment["CCACHE_BASEDIR"]) == tmp_path
+        assert Path(environment["CCACHE_DIR"]) == tmp_path / "out/cache/compiler/ccache"
+        assert Path(environment["SCCACHE_DIR"]) == tmp_path / "out/cache/compiler/sccache"
+        if target == "windows":
+            assert Path(environment["SCCACHE_BASEDIRS"]) == tmp_path
+
+
 def test_linux_cibuildwheel_copies_clean_sources_and_mounts_build_outputs(
     distribution_tools, monkeypatch, tmp_path
 ):
+    from infra import execution
+
     tools = distribution_tools
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.setattr(tools.os, "getgid", lambda: 1234, raising=False)
     monkeypatch.setattr(tools, "ROOT", tmp_path)
+    monkeypatch.setattr(execution, "ROOT", tmp_path)
     monkeypatch.setattr(tools, "PRODUCTS", tmp_path / "out/products")
     monkeypatch.setattr(tools, "WORKSPACE", tmp_path / "out/state")
     monkeypatch.setattr(tools, "target_platform", lambda: "linux")
@@ -121,6 +170,14 @@ def test_linux_cibuildwheel_copies_clean_sources_and_mounts_build_outputs(
     sentinel = tmp_path / "out/private-build-output"
     sentinel.write_text("must not be copied into the project")
     built = []
+    stats = []
+
+    def record_stats(stage, environment):
+        assert stage == "python"
+        assert environment["CCACHE_DIR"] == "/workspace/out/cache/compiler/ccache"
+        assert environment["CCACHE_UMASK"] == "002"
+        assert "CI" not in environment
+        stats.append(tuple(built))
 
     def execute(command, *, cwd=None, environment=None):
         output = Path(command[command.index("--outdir") + 1]) if "--outdir" in command else None
@@ -145,11 +202,20 @@ def test_linux_cibuildwheel_copies_clean_sources_and_mounts_build_outputs(
         assert cwd != tmp_path and (cwd / "pyproject.toml").is_file()
         assert not (cwd / "out").exists()
         assert f"{tmp_path / 'out'}:/project/out" in environment["CIBW_CONTAINER_ENGINE"]
+        assert "--user=0:1234" in environment["CIBW_CONTAINER_ENGINE"]
+        assert (tmp_path / "out/cache/compiler/ccache").is_dir()
+        assert environment["CCACHE_DIR"] == "/project/out/cache/compiler/ccache"
+        assert environment["CCACHE_BASEDIR"] == "/project"
+        assert environment["CCACHE_UMASK"] == "002"
         forwarded = environment["CIBW_ENVIRONMENT_PASS_LINUX"].split()
         for name in (
             "CMAKE_BUILD_PARALLEL_LEVEL",
             "EMCC_CORES",
             "CCACHE_MAXSIZE",
+            "CCACHE_BASEDIR",
+            "CCACHE_DIR",
+            "CCACHE_NOHASHDIR",
+            "CCACHE_UMASK",
             "SCCACHE_CACHE_SIZE",
         ):
             assert name in forwarded
@@ -164,8 +230,10 @@ def test_linux_cibuildwheel_copies_clean_sources_and_mounts_build_outputs(
         built.append(wheel.name)
 
     monkeypatch.setattr(tools, "execute", execute)
+    monkeypatch.setattr(tools, "print_compiler_cache_stats", record_stats)
     tools.build()
     assert built == ["test.whl"]
+    assert stats == [(), ("test.whl",)]
     assert sentinel.read_text() == "must not be copied into the project"
     assert (tools.PRODUCTS / "test.whl").is_file()
 
@@ -248,16 +316,32 @@ def test_failed_source_archive_test_invalidates_previous_success(
     distribution_tools, monkeypatch, tmp_path
 ):
     import sdist
+    from infra import execution
 
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.setattr(execution, "ROOT", tmp_path)
     monkeypatch.setattr(sdist, "WORKSPACE", tmp_path)
     monkeypatch.setattr(sdist, "target_platform", lambda: "linux")
+    monkeypatch.setattr(sdist, "dependency_toolchain_identity", lambda preset: "test-toolchain")
     result = tmp_path / "sdist-test.json"
     result.write_text(json.dumps({"passed": True, "sha256": "previous-success"}))
 
-    def unavailable(*args, **kwargs):
+    stats = []
+
+    def unavailable(command, *, container_stage, additional_mounts, environment):
+        assert container_stage == "python"
+        assert environment["CCACHE_DIR"] == "/workspace/out/cache/compiler/ccache"
+        assert environment["CCACHE_BASEDIR"] == "/workspace"
+        assert environment["CCACHE_UMASK"] == "002"
         raise RuntimeError("container startup failed")
 
     monkeypatch.setattr(sdist, "run", unavailable)
+    monkeypatch.setattr(sdist, "print_compiler_cache_stats", lambda *args: stats.append(args))
     with pytest.raises(RuntimeError, match="container startup"):
         sdist.test()
     assert not result.exists()
+    assert len(stats) == 1
+    stage, environment = stats[0]
+    assert stage == "python"
+    assert environment["CCACHE_DIR"] == "/workspace/out/cache/compiler/ccache"
+    assert "CI" not in environment and "GEE_TOOLCHAIN_IDENTITY" not in environment

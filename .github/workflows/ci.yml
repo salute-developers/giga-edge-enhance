@@ -88,42 +88,78 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
   python-linux:
+    name: Build and test Python 3.10–3.14 packages for Linux x86_64
     needs: [toolchain-python, deps-python]
-    uses: ./.github/workflows/python-wheels.yml
-    with:
-      runner: ${{ vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"' }}
-      preset-prefix: python-release
-      artifact-name: gdn-python-linux
-      toolchain-identity: ${{ needs.toolchain-python.outputs.identity }}
-      toolchain-image: ${{ needs.toolchain-python.outputs.image }}
-      source-distribution: true
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"') }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: ./.github/actions/build-test-python
+        with:
+          preset-prefix: python-release
+          artifact-name: gdn-python-linux
+          toolchain-identity: ${{ needs.toolchain-python.outputs.identity }}
+          toolchain-image: ${{ needs.toolchain-python.outputs.image }}
+          source-distribution: 'true'
+          token: ${{ secrets.GITHUB_TOKEN }}
+          upload-artifacts: ${{ vars.ENABLE_ARTIFACT_UPLOADS != 'false' }}
+          artifact-retention-days: ${{ env.GEE_ARTIFACT_RETENTION_DAYS }}
 
   python-macos-arm64:
+    name: Build and test Python 3.10–3.14 packages for macOS arm64
     needs: [deps-macos-arm64-onnx, deps-macos-arm64-tflite]
     if: vars.ENABLE_MACOS_JOBS != 'false'
-    uses: ./.github/workflows/python-wheels.yml
-    with:
-      runner: ${{ vars.RUNNER_MACOS_ARM64 || '"macos-15"' }}
-      preset-prefix: macos-arm64-release
-      artifact-name: gdn-python-macos-arm64
+    runs-on: ${{ fromJSON(vars.RUNNER_MACOS_ARM64 || '"macos-15"') }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: ./.github/actions/build-test-python
+        with:
+          preset-prefix: macos-arm64-release
+          artifact-name: gdn-python-macos-arm64
+          token: ${{ secrets.GITHUB_TOKEN }}
+          upload-artifacts: ${{ vars.ENABLE_ARTIFACT_UPLOADS != 'false' }}
+          artifact-retention-days: ${{ env.GEE_ARTIFACT_RETENTION_DAYS }}
 
   python-macos-x86_64:
+    name: Build and test Python 3.10–3.14 packages for macOS x86_64
     needs: [deps-macos-intel-onnx, deps-macos-intel-tflite]
     if: vars.ENABLE_MACOS_JOBS != 'false'
-    uses: ./.github/workflows/python-wheels.yml
-    with:
-      runner: ${{ vars.RUNNER_MACOS_X64 || '"macos-15-intel"' }}
-      preset-prefix: macos-x86_64-release
-      artifact-name: gdn-python-macos-x86_64
+    runs-on: ${{ fromJSON(vars.RUNNER_MACOS_X64 || '"macos-15-intel"') }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: ./.github/actions/build-test-python
+        with:
+          preset-prefix: macos-x86_64-release
+          artifact-name: gdn-python-macos-x86_64
+          token: ${{ secrets.GITHUB_TOKEN }}
+          upload-artifacts: ${{ vars.ENABLE_ARTIFACT_UPLOADS != 'false' }}
+          artifact-retention-days: ${{ env.GEE_ARTIFACT_RETENTION_DAYS }}
 
   python-windows:
+    name: Build and test Python 3.10–3.14 packages for Windows x86_64
     needs: [deps-windows-onnx, deps-windows-tflite]
     if: vars.ENABLE_WINDOWS_JOBS != 'false'
-    uses: ./.github/workflows/python-wheels.yml
-    with:
-      runner: ${{ vars.RUNNER_WINDOWS_X64 || '"windows-2022"' }}
-      preset-prefix: windows-x64-release
-      artifact-name: gdn-python-windows-x86_64
+    runs-on: ${{ fromJSON(vars.RUNNER_WINDOWS_X64 || '"windows-2022"') }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: ./.github/actions/build-test-python
+        with:
+          preset-prefix: windows-x64-release
+          artifact-name: gdn-python-windows-x86_64
+          token: ${{ secrets.GITHUB_TOKEN }}
+          upload-artifacts: ${{ vars.ENABLE_ARTIFACT_UPLOADS != 'false' }}
+          artifact-retention-days: ${{ env.GEE_ARTIFACT_RETENTION_DAYS }}
 
   tools-tests:
     name: Test infrastructure tool
