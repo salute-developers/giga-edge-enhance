@@ -265,6 +265,8 @@ uploaded and downloaded between runners.
   controls retain 5% because browser recording scores vary by host media stack.
 - Android restores one TFLite dependency per ABI and runs Release unit/native
   and connected emulator tests. Debug validation remains a local workflow.
+  Instrumented tests waiting for audio output pace callbacks by the duration of
+  each block and use a monotonic deadline to allow for worker startup on a busy emulator.
 - macOS validates each runner architecture with both engines. Windows validates
   both shared-engine targets. iOS restores both device and
   simulator dependencies before producing and testing the XCFramework.
