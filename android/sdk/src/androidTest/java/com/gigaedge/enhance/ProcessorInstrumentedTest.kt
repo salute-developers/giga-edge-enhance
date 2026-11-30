@@ -150,17 +150,7 @@ class ProcessorInstrumentedTest {
     fun defaultFeaturesPassInputThrough() {
         Processor(testContext(), sampleRateHz).use { processor ->
             val input = FloatArray(chunkFrames) { index -> index.toFloat() / chunkFrames.toFloat() }
-            val output = FloatArray(input.size)
-
-            repeat(50) {
-                processor.process(input, output, input.size)
-                if (output.contentEquals(input)) {
-                    return
-                }
-                Thread.sleep(2)
-            }
-
-            assertArrayEquals(input, output, 1.0e-6f)
+            assertPassThrough(processor, input)
         }
     }
 
@@ -169,17 +159,7 @@ class ProcessorInstrumentedTest {
         Processor(testContext(), sampleRateHz).use { processor ->
             processor.setFeatures(Features(normalization = false, noiseSuppression = null))
             val input = FloatArray(chunkFrames) { index -> index.toFloat() / chunkFrames.toFloat() }
-            val output = FloatArray(input.size)
-
-            repeat(50) {
-                processor.process(input, output, input.size)
-                if (output.contentEquals(input)) {
-                    return
-                }
-                Thread.sleep(2)
-            }
-
-            assertArrayEquals(input, output, 1.0e-6f)
+            assertPassThrough(processor, input)
         }
     }
 
@@ -216,13 +196,13 @@ class ProcessorInstrumentedTest {
             val input = FloatArray(chunkFrames) { 0.25f }
 
             processor.setFeatures(Features(normalization = true, noiseSuppression = hybridModelName))
-            assertTrue(pollForOutput(processor, input).all { it.isFinite() })
+            assertTrue(pollForOutput(processor, input, "first hybrid48 enable").all { it.isFinite() })
 
             processor.setFeatures(Features(normalization = false, noiseSuppression = null))
             assertPassThrough(processor, input)
 
             processor.setFeatures(Features(normalization = true, noiseSuppression = hybridModelName))
-            assertTrue(pollForOutput(processor, input).all { it.isFinite() })
+            assertTrue(pollForOutput(processor, input, "second hybrid48 enable").all { it.isFinite() })
         }
     }
 
@@ -350,28 +330,42 @@ class ProcessorInstrumentedTest {
         }
     }
 
-    private fun pollForOutput(processor: Processor, input: FloatArray): FloatArray {
+    private fun pollForOutput(
+        processor: Processor,
+        input: FloatArray,
+        phase: String = "processed audio",
+        isReady: (FloatArray) -> Boolean = { samples -> samples.any { kotlin.math.abs(it) > 1.0e-6f } },
+    ): FloatArray {
         val output = FloatArray(input.size)
-        repeat(50) {
+        val telemetryBefore = processor.telemetry
+        val blockNanos = TimeUnit.SECONDS.toNanos(1) * input.size / sampleRateHz
+        val start = System.nanoTime()
+        val timeoutNanos = TimeUnit.SECONDS.toNanos(2)
+        var blocks = 0
+        do {
+            val blockStart = System.nanoTime()
             processor.process(input, output, input.size)
-            if (output.any { kotlin.math.abs(it) > 1.0e-6f }) {
+            blocks++
+            if (isReady(output)) {
                 return output
             }
-            Thread.sleep(2)
-        }
-        throw AssertionError("Timed out waiting for async output")
+            // Drive the worker at the audio callback cadence, including the time spent in process().
+            TimeUnit.NANOSECONDS.sleep(blockNanos - (System.nanoTime() - blockStart))
+        } while (System.nanoTime() - start < timeoutNanos)
+
+        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+        val delta = processor.telemetry - telemetryBefore
+        throw AssertionError(
+            "Timed out waiting for $phase after $elapsedMs ms: submitted=$blocks blocks, " +
+                "normalization=${delta.normalizationCounters.values.sum()}, " +
+                "noiseSuppression=${delta.noiseSuppressionCounters.values.sum()}",
+        )
     }
 
     private fun assertPassThrough(processor: Processor, input: FloatArray) {
-        val output = FloatArray(input.size)
-        repeat(50) {
-            processor.process(input, output, input.size)
-            if (output.contentEquals(input)) {
-                return
-            }
-            Thread.sleep(2)
+        pollForOutput(processor, input, "pass-through") { output ->
+            output.indices.all { kotlin.math.abs(output[it] - input[it]) <= 1.0e-6f }
         }
-        assertArrayEquals(input, output, 1.0e-6f)
     }
 
     private fun assertCountersAtLeast(actual: Map<Double, Int>, minimum: Map<Double, Int>) {
