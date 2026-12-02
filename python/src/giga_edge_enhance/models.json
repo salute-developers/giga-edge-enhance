@@ -63,7 +63,7 @@
       "maximum_sdk_major": 1,
       "files": {
         "config.yaml": "88e14c0eedd76a9d46a4aaa25167f96071531b6f64d1a7881676fd2350f2de54",
-        "model.onnx": "2dc29118cf71451eeb15e833df75684ecfee9102cf1e393d627e141acad4bb26"
+        "model.onnx": "508e8dfc4f96ab336cc9912366ef7078aa241016447f1da536977f968c0c9322"
       }
     }
   ]
