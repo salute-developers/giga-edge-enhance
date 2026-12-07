@@ -66,18 +66,19 @@ updates:
       interval: monthly
       time: "06:00"
       timezone: Etc/UTC
-    allow:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "gradle-wrapper"
-      - dependency-name: "com.android.application"
-      - dependency-name: "com.android.library"
     groups:
       android-gradle:
         patterns:
           - "gradle-wrapper"
           - "com.android.application"
           - "com.android.library"
+      android-non-major:
+        patterns: ["*"]
+        exclude-patterns:
+          - "gradle-wrapper"
+          - "com.android.application"
+          - "com.android.library"
+        update-types: [minor, patch]
       android-gradle-security:
         applies-to: security-updates
         patterns:
@@ -176,18 +177,6 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: gradle
-    directory: /android
-    multi-ecosystem-group: monthly-dependencies
-    patterns: ["*"]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-      # The android-gradle group owns these at every version.
-      - dependency-name: "gradle-wrapper"
-      - dependency-name: "com.android.application"
-      - dependency-name: "com.android.library"
 
   - package-ecosystem: docker
     directory: /dockerfiles

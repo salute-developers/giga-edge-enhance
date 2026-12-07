@@ -196,8 +196,9 @@ Keep workflow YAML thin: setup belongs in composite actions and build behavior
 belongs in `tools`, so local and CI commands remain identical.
 
 Group compatible minor and patch updates across ecosystems in one monthly Dependabot PR to reduce
-CI runs. Review major upgrades separately and group security fixes by ecosystem. Update the
-Android Gradle Plugin and Gradle Wrapper together so CI checks their compatibility.
+CI runs. Review major upgrades separately and group security fixes by ecosystem. Android has its
+own monthly minor/patch group. Group the Android Gradle Plugin with the Gradle Wrapper so CI
+checks their compatibility.
 Keep the Ubuntu LTS base, the cibuildwheel image and the Ruff rule set stable during monthly updates.
 CMake/CPM dependencies remain manual because Dependabot does not support the repository's
 `package-lock.cmake` workflow.
