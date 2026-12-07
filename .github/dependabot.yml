@@ -196,6 +196,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "ubuntu"
+      - dependency-name: "pypa/manylinux_2_28_x86_64"
 
   - package-ecosystem: pip
     directories:
