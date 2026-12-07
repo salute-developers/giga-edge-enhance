@@ -1,14 +1,35 @@
 version: 2
 
-updates:
-  - package-ecosystem: github-actions
-    directory: /
+multi-ecosystem-groups:
+  monthly-dependencies:
     schedule:
       interval: monthly
       time: "06:00"
       timezone: Etc/UTC
+    update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+updates:
+  # Standalone jobs handle majors and security alerts, including fixes in lockfiles.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - "/.github/actions/*"
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Etc/UTC
+    allow:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      non-major:
+      major-by-dependency:
+        group-by: dependency-name
+        patterns: ["*"]
+      security-non-major:
+        applies-to: security-updates
         patterns:
           - "*"
         update-types:
@@ -24,8 +45,12 @@ updates:
       interval: monthly
       time: "06:00"
       timezone: Etc/UTC
+    allow:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      non-major:
+      security-non-major:
+        applies-to: security-updates
         patterns:
           - "*"
         update-types:
@@ -41,8 +66,26 @@ updates:
       interval: monthly
       time: "06:00"
       timezone: Etc/UTC
+    allow:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "gradle-wrapper"
+      - dependency-name: "com.android.application"
+      - dependency-name: "com.android.library"
     groups:
-      non-major:
+      android-gradle:
+        patterns:
+          - "gradle-wrapper"
+          - "com.android.application"
+          - "com.android.library"
+      android-gradle-security:
+        applies-to: security-updates
+        patterns:
+          - "gradle-wrapper"
+          - "com.android.application"
+          - "com.android.library"
+      security-non-major:
+        applies-to: security-updates
         patterns:
           - "*"
         update-types:
@@ -58,8 +101,12 @@ updates:
       interval: monthly
       time: "06:00"
       timezone: Etc/UTC
+    allow:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      non-major:
+      security-non-major:
+        applies-to: security-updates
         patterns:
           - "*"
         update-types:
@@ -70,13 +117,23 @@ updates:
       include: scope
 
   - package-ecosystem: pip
-    directory: /web/apps/site
+    directories:
+      # The root pip scan also reads python/requirements-*.txt.
+      - /
+      - /web/apps/site
     schedule:
       interval: monthly
       time: "06:00"
       timezone: Etc/UTC
+    allow:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      non-major:
+      major-by-dependency:
+        group-by: dependency-name
+        patterns: ["*"]
+      security-non-major:
+        applies-to: security-updates
         patterns:
           - "*"
         update-types:
@@ -85,3 +142,67 @@ updates:
     commit-message:
       prefix: build
       include: scope
+
+  # Apply the security group to alerts reported against files in /python itself.
+  - package-ecosystem: pip
+    directory: /python
+    open-pull-requests-limit: 0
+    schedule:
+      interval: monthly
+    groups:
+      security-non-major:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # Limit resolution to the current major even when a newer major is available.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - "/.github/actions/*"
+    multi-ecosystem-group: monthly-dependencies
+    patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /web
+    multi-ecosystem-group: monthly-dependencies
+    patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: gradle
+    directory: /android
+    multi-ecosystem-group: monthly-dependencies
+    patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # The android-gradle group owns these at every version.
+      - dependency-name: "gradle-wrapper"
+      - dependency-name: "com.android.application"
+      - dependency-name: "com.android.library"
+
+  - package-ecosystem: docker
+    directory: /dockerfiles
+    multi-ecosystem-group: monthly-dependencies
+    patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: pip
+    directories:
+      - /
+      - /web/apps/site
+    multi-ecosystem-group: monthly-dependencies
+    patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
