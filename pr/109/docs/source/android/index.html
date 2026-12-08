@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">GigaEdge Enhance Android Audio SDK | GigaEdge Enhance</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://salute-developers.github.io/giga-edge-enhance/pr/109/docs/source/android/"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="GigaEdge Enhance Android Audio SDK | GigaEdge Enhance"><meta data-rh="true" name="description" content="GigaEdge Enhance is an Android audio SDK for real-time speech processing. It wraps a native GigaEdge Enhance C++ core"><meta data-rh="true" property="og:description" content="GigaEdge Enhance is an Android audio SDK for real-time speech processing. It wraps a native GigaEdge Enhance C++ core"><link data-rh="true" rel="icon" href="/giga-edge-enhance/pr/109/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://salute-developers.github.io/giga-edge-enhance/pr/109/docs/source/android/"><link data-rh="true" rel="alternate" href="https://salute-developers.github.io/giga-edge-enhance/pr/109/docs/source/android/" hreflang="en"><link data-rh="true" rel="alternate" href="https://salute-developers.github.io/giga-edge-enhance/pr/109/docs/source/android/" hreflang="x-default"><script src="/giga-edge-enhance/pr/109/coi-serviceworker.min.js"></script><link rel="stylesheet" href="/giga-edge-enhance/pr/109/assets/css/styles.06da4b72.css">
-<script src="/giga-edge-enhance/pr/109/assets/js/runtime~main.5696aeda.js" defer="defer"></script>
+<script src="/giga-edge-enhance/pr/109/assets/js/runtime~main.0232b1cc.js" defer="defer"></script>
 <script src="/giga-edge-enhance/pr/109/assets/js/main.06148d4d.js" defer="defer"></script>
 </head>
 <body>
@@ -48,8 +48,8 @@ low-performance events.</li>
 <li class=""><a class="" href="/giga-edge-enhance/pr/109/docs/source/android/docs/troubleshooting/">Troubleshooting</a> — common errors and fixes.</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_SAay" id="building-and-testing">Building and testing<a href="#building-and-testing" class="hash-link" aria-label="Direct link to Building and testing" title="Direct link to Building and testing" translate="no">​</a></h2>
-<p>Requires JDK 17, Android SDK API 35, and (to build the native library) NDK 29.0.14206865 with CMake
-3.22.1. Use the Gradle wrapper:</p>
+<p>Requires JDK 17, Android SDK API 35, and Build Tools 36.0.0. Building the native library also
+requires NDK 29.0.14206865 and CMake 3.22.1. Run the Gradle wrapper from this directory.</p>
 <div class="language-bash codeBlockContainer_ZGJx theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_kX1v"><pre tabindex="0" class="prism-code language-bash codeBlock_TAPP thin-scrollbar" style="color:#F8F8F2;background-color:#282A36"><code class="codeBlockLines_AdAo"><div class="token-line" style="color:#F8F8F2"><span class="token plain">./gradlew :gigaedge-enhance-sdk:assembleDebug</span><br></div><div class="token-line" style="color:#F8F8F2"><span class="token plain">./scripts/build.sh          # SDK + models + demo</span><br></div></code></pre></div></div>
 <p>Helper scripts:</p>
 <ul>
