@@ -66,8 +66,8 @@ Full guides live in [`docs/`](docs/README.md):
 
 ## Building and testing
 
-Requires JDK 17, Android SDK API 35, and (to build the native library) NDK 29.0.14206865 with CMake
-3.22.1. Use the Gradle wrapper:
+Requires JDK 17, Android SDK API 35, and Build Tools 36.0.0. Building the native library also
+requires NDK 29.0.14206865 and CMake 3.22.1. Run the Gradle wrapper from this directory.
 
 ```bash
 ./gradlew :gigaedge-enhance-sdk:assembleDebug

@@ -22,6 +22,6 @@ RUN yes | sdkmanager --licenses && \
     sdkmanager \
         "platform-tools" \
         "platforms;android-35" \
-        "build-tools;35.0.0" \
+        "build-tools;36.0.0" \
         "cmake;${ANDROID_CMAKE_VERSION}" \
         "ndk;${ANDROID_NDK_VERSION}"
