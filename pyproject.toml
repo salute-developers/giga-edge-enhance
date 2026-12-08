@@ -18,9 +18,9 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-hub = ["huggingface-hub>=0.34,<2"]
+hub = ["huggingface-hub>=0.34,<3"]
 io = ["soundfile>=0.14,<1"]
-all = ["huggingface-hub>=0.34,<2", "soundfile>=0.14,<1"]
+all = ["huggingface-hub>=0.34,<3", "soundfile>=0.14,<1"]
 
 [project.urls]
 Repository = "https://github.com/salute-developers/giga-edge-enhance"
