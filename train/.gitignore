@@ -1,0 +1,6 @@
+/data/*
+!/data/sources.toml
+/outputs/
+/results/
+/conversion/exports/
+.ipynb_checkpoints/

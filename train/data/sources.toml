@@ -1,0 +1,5 @@
+[sources]
+speech = "https://media.xiph.org/rnnoise/data/tts_speech_48k.sw"
+background = "https://media.xiph.org/rnnoise/data/background_noise.sw"
+foreground = "https://media.xiph.org/rnnoise/data/foreground_noise.sw"
+rir = "https://media.xiph.org/rnnoise/data/measured_rirs-v2.tar.gz"
