@@ -14,7 +14,6 @@ import sys
 import tempfile
 import venv
 
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
