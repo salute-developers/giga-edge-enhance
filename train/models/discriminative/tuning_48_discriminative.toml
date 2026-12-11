@@ -1,0 +1,142 @@
+[meta]
+save_dir = "results/"
+description = "mobile model"
+seed = 1
+use_amp = true
+cudnn_enable = false
+float32_matmul_precision = "highest"
+
+[acoustics]
+n_fft = 1536
+win_length = 1536
+sr = 48000
+hop_length = 768
+
+[loss_function]
+name = "mse_loss"
+alpha = 1.0
+beta = 100.0
+gamma = 1.0
+# Only alpha, beta and gamma contribute to the training loss.
+delta = 0.1
+epsilon = 0.2
+initialize_mrstft = true
+
+[loss_function.args]
+
+[optimizer]
+lr = 0.0001
+beta1 = 0.9
+beta2 = 0.999
+weight_decay = 0.01
+
+[train_dataset]
+sampler_seed = 0
+
+[train_dataset.args]
+clean_dataset = "data/lists/clean.txt"
+clean_dataset_limit = false
+clean_dataset_offset = 0
+noise_dataset = "data/lists/noise.txt"
+noise_dataset_limit = false
+noise_dataset_offset = 0
+num_workers = 15
+pre_load_clean_dataset = false
+pre_load_noise = false
+pre_load_rir = false
+reverb_proportion = 0.3
+compressor_proportion = 0.0
+match_rir_resampler = false
+noise_only_probability = 0.10
+rir_dataset = "data/lists/rir.txt"
+rir_dataset_limit = false
+rir_dataset_offset = 0
+silence_length = 0.2
+snr_range = [-5, 20]  # The tuning mixer draws the effective SNR from snr_bands.
+sr = 48000
+sub_sample_length = 3.072
+target_dB_FS = -25  # Used only with level_reference = "clean".
+target_dB_FS_floating_value = 10
+
+[train_dataset.args.mixing]
+level_reference = "mixture"
+snr_rms = "active"
+# Each row gives the probability and the lower and upper bounds in dB.
+snr_bands = [[0.25, -15.0, -5.0], [0.50, -5.0, 10.0], [0.25, 10.0, 25.0]]
+level_bands = [[0.65, -12.0, -6.0], [0.15, -20.0, -12.0], [0.12, -6.0, -3.0], [0.08, -40.0, -20.0]]
+clip_threshold = 0.99
+clamp_output = false
+eps = 1e-8
+
+[train_dataset.args.device_aug]
+enabled = true
+prob = 0.35
+resample_prob = 0.20
+bandlimit_prob = 0.20
+quantize_prob = 0.10
+soft_clip_prob = 0.05
+
+[train_dataset.args.codec_aug]
+enabled = true
+prob = 0.12
+opus_prob = 0.60
+aac_prob = 0.25
+mp3_prob = 0.15
+opus_bitrates = [16000, 24000, 32000, 48000]
+aac_bitrates = [32000, 48000, 64000]
+mp3_bitrates = [48000, 64000, 96000]
+
+[train_dataset.dataloader]
+batch_size = 600
+num_workers = 20
+drop_last = true
+pin_memory = false
+
+[validation_dataset]
+test_sr = 48000
+primary_speech_type = ""  # Set a group name when the validation TSV has several groups.
+
+[validation_dataset.args]
+pairs_file = "data/lists/validation.tsv"
+sr = 48000
+
+[model]
+simple_mask = false
+
+[model.args]
+sb_num_neighbors = 15
+fb_num_neighbors = 0
+num_freqs = 769
+look_ahead = 2
+sequence_model = "GRU"
+fb_output_activate_function = "Tanh"
+sb_output_activate_function = false
+fb_model_hidden_size = 256
+sb_model_hidden_size = 384
+weight_init = false
+norm_type = "cumulative_laplace_norm"
+num_groups_in_drop_band = 2
+num_mels = 160
+
+[trainer.train]
+clip_grad_norm_value = 1
+epochs = 19999
+save_checkpoint_interval = 10
+
+[trainer.pruning]
+pruning = "none"
+
+[trainer.validation]
+save_max_metric_score = true
+validation_interval = 10
+
+[trainer.visualization]
+metrics = ["WB_PESQ", "STOI", "SI_SDR"]
+n_samples = 10
+num_workers = 5
+
+[ema]
+decay = 0.999
+start_epoch = 1
+update_every = 1  # Optimizer steps between EMA updates.
+resume_ema = true
