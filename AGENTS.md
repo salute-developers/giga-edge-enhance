@@ -173,8 +173,8 @@ blocker. Do not silently substitute a weaker check.
 - On Windows, delvewheel must resolve and inspect the engine DLLs staged in
   `giga_edge_enhance/lib`, where the installed SDK loads them at runtime.
 - Keep separate macOS arm64 and x86_64 wheels so each package is tested on its
-  native runner. Each wheel job shares a compiler cache across CPython versions.
-  macOS and manylinux use ccache. The manylinux source-distribution build uses
+  native runner. Share available compiler caches across CPython versions.
+  macOS arm64 and manylinux use ccache. The manylinux source-distribution build uses
   the same mounted cache as the wheels. Windows uses Ninja with x64 MSVC to
   enable sccache and prefers GNU patch from Git for Windows because older
   Strawberry Perl versions of patch abort on the RNNoise patch.
@@ -280,6 +280,9 @@ uploaded and downloaded between runners.
 - macOS validates each runner architecture with both engines. Windows validates
   both shared-engine targets. iOS restores both device and
   simulator dependencies before producing and testing the XCFramework.
+- On Intel macOS runners, skip installing ccache through Homebrew because building
+  its dependencies from source can exhaust the job timeout. CMake can still use
+  a preinstalled compiler cache.
 - The iOS SDK build enables `install-xcodegen` in `setup-host-toolchain` because
   GitHub-hosted macOS runners do not include XcodeGen. Dependency-only and desktop
   macOS jobs leave it disabled because they do not generate the iOS SDK project.

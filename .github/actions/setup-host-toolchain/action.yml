@@ -19,7 +19,7 @@ runs:
       with:
         cmake-version: 3.31.x
 
-    - if: runner.os == 'macOS'
+    - if: runner.os == 'macOS' && runner.arch == 'ARM64'
       shell: bash
       run: brew install ccache
 
