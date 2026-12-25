@@ -1,0 +1,118 @@
+[meta]
+save_dir = "results/"
+description = "Fast8"
+seed = 1
+use_amp = true
+amp_dtype = "float16"
+compile_model = false
+cudnn_enable = false
+float32_matmul_precision = "highest"
+
+[acoustics]
+n_fft = 256
+win_length = 256
+sr = 8000
+hop_length = 128
+
+[loss_function]
+name = "mse_loss"
+alpha = 1.0
+beta = 100.0
+gamma = 1.0
+initialize_mrstft = false
+
+[loss_function.args]
+
+[optimizer]
+lr = 0.001
+beta1 = 0.9
+beta2 = 0.999
+weight_decay = 0.01
+
+[train_dataset]
+sampler_seed = 0
+
+[train_dataset.args]
+clean_dataset = "data/lists/clean.txt"
+clean_dataset_limit = false
+clean_dataset_offset = 0
+noise_dataset = "data/lists/noise.txt"
+noise_dataset_limit = false
+noise_dataset_offset = 0
+num_workers = 15
+pre_load_clean_dataset = false
+pre_load_noise = false
+pre_load_rir = false
+reverb_proportion = 0.3
+match_rir_resampler = true
+noise_only_probability = 0.0
+min_clean_rms = 0.0
+rir_dataset = "data/lists/rir.txt"
+rir_dataset_limit = false
+rir_dataset_offset = 0
+silence_length = 0.2
+snr_range = [-5, 20]
+sr = 8000
+sub_sample_length = 3.072
+target_dB_FS = -25
+target_dB_FS_floating_value = 10
+
+[train_dataset.args.mixing]
+channel_coloration = false
+level_reference = "clean"
+snr_rms = "full"
+snr_bands = []
+dither_dbfs = -65.0
+clip_threshold = 0.999
+clamp_output = true
+eps = 1e-6
+
+[train_dataset.dataloader]
+batch_size = 600
+num_workers = 20
+drop_last = true
+pin_memory = false
+
+[validation_dataset]
+test_sr = 8000
+primary_speech_type = ""  # Set a group name when the validation TSV has several groups.
+
+[validation_dataset.args]
+pairs_file = "data/lists/validation.tsv"
+sr = 8000
+
+[model]
+simple_mask = false
+
+[model.args]
+num_freqs = 129
+sequence_model = "LSTM"
+fb_output_activate_function = "ReLU"
+fb_model_hidden_size = 96
+
+[trainer.train]
+rank0_diagnostics = true
+progress_interval = 20
+clip_grad_norm_value = 1
+epochs = 19999
+save_checkpoint_interval = 10
+
+[trainer.pruning]
+pruning = "none"
+
+[trainer.validation]
+save_max_metric_score = true
+validation_interval = 10
+
+[trainer.visualization]
+metrics = ["WB_PESQ", "STOI", "SI_SDR"]
+n_samples = 10
+num_workers = 5
+
+[ema]
+device = "cpu"
+rank0_only = true
+decay = 0.999
+start_epoch = 1
+update_every = 1
+resume_ema = true

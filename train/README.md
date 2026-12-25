@@ -13,16 +13,31 @@ python -m pip install -r requirements.txt
 
 ## Training
 
-Both recipes use the [RNNoise training data](https://github.com/xiph/rnnoise#training). Run `prepare_data.py` once to download clean speech, background noise, foreground noise and measured room impulse responses. It writes 48 kHz mono WAVs and generates the lists used by both training configs in `data/lists/`. Allow disk space for both the original downloads and the prepared audio.
+All recipes use the [RNNoise training data](https://github.com/xiph/rnnoise#training). Run `prepare_data.py` once to download clean speech, background noise, foreground noise and measured room impulse responses. It writes 48 kHz mono WAVs and shared lists in `data/lists/`. Allow disk space for both the original downloads and the prepared audio.
 
 ```sh
 python prepare_data.py
-python train.py discriminative --gpus 1 --version v001
 ```
 
 The script splits each PCM stream into 10-second clips. For validation it reserves up to 24 speech clips and 12 clips from each noise stream, spread across the source files. It mixes the reserved clips at 0, 5, 10 and 15 dB SNR and writes paired PCM16 WAVs to `data/validation/`. This split is by time segment. The concatenated sources do not identify individual speakers or recording sessions.
 
 If you already have the four files listed in [sources.toml](data/sources.toml), use `python prepare_data.py --source-dir /path/to/rnnoise`. For your own dataset, set `clean_dataset`, `noise_dataset` and `rir_dataset` to text files with one path per line. Use a tab-separated `pairs_file` with columns `noisy_path`, `clean_path` and `group` for validation.
+
+### Fast8 (8 kHz)
+
+Fast8 resamples the shared recordings to 8 kHz during loading. The [training config](models/fast8/train_8_fast.toml) uses 600 examples per GPU. Reduce `train_dataset.dataloader.batch_size` if needed.
+
+```sh
+python train.py fast8 --gpus 1 --version v001
+```
+
+Every 10 epochs, Fast8 validates the exponential moving average (EMA) of the weights. It ranks checkpoints by the mean of STOI and normalized PESQ-WB, resampling to 16 kHz for PESQ-WB. The epoch `.pth` files contain the regular weights. The full `.tar` checkpoints also include the EMA weights and optimizer state.
+
+### Discriminative and hybrid (48 kHz)
+
+```sh
+python train.py discriminative --gpus 1 --version v001
+```
 
 To fine-tune, pass a saved checkpoint and the [tuning config](models/discriminative/tuning_48_discriminative.toml). Codec augmentation requires FFmpeg.
 
@@ -37,13 +52,16 @@ Set `model.args.stage1_checkpoint` in the [hybrid config](models/hybrid/train_48
 python train.py hybrid --gpus 1 --version v001
 ```
 
-To resume, repeat the training command with the same version and `--resume`, omitting `-P`. Add `--only_validation` to evaluate the saved run without training.
+### Resume or validate a run
+
+For any recipe, repeat the training command with the same version and `--resume`, omitting `-P`. Add `--only_validation` to evaluate the saved run without training.
 
 ## Inference
 
 Pass the path to your trained PyTorch weights with `--checkpoint`. Replace `data/validation/noisy` with your audio folder, or run `python prepare_data.py` to download the example dataset.
 
 ```sh
+python inference.py fast8 --checkpoint path/to/fast8.pth --input-dir data/validation/noisy --output-dir outputs/fast8
 python inference.py discriminative --checkpoint path/to/discriminative.pth --input-dir data/validation/noisy --output-dir outputs/discriminative
 python inference.py hybrid --checkpoint path/to/hybrid.pth --input-dir data/validation/noisy --output-dir outputs/hybrid
 ```
@@ -56,10 +74,13 @@ python infer_onnx.py --model hybrid48 --input data/validation/noisy --output out
 
 ## Validation
 
-Score 48 kHz WAVs. Clean references must match the enhanced files in relative path, sample rate and length.
+Clean references must match the enhanced files in relative path, sample rate and length. For Fast8, use the 8 kHz references written by `prepare_data.py`. The standalone evaluator uses PESQ-NB at 8 kHz.
 
 ```sh
-# With references (ESTOI, WB-PESQ, SI-SDR)
+# Fast8 (ESTOI, PESQ-NB, SI-SDR)
+python validate.py --sample-rate 8000 --enhanced-dir outputs/fast8 --clean-dir data/validation/clean_8k
+
+# 48 kHz with references (ESTOI, PESQ-WB, SI-SDR)
 python validate.py --enhanced-dir outputs/hybrid --clean-dir data/validation/clean
 
 # Without references (DNSMOS, SigMOS, NISQA)

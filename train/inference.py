@@ -1,4 +1,4 @@
-"""Enhance recordings with a discriminative or hybrid PyTorch checkpoint."""
+"""Enhance recordings with an 8 kHz or 48 kHz PyTorch checkpoint."""
 
 import argparse
 import json
@@ -14,11 +14,16 @@ from tqdm.auto import tqdm
 
 from core.acoustics.mask import complex_mul, decompress_cIRM
 from models.discriminative.model import Model as DiscriminativeModel
+from models.fast8.model import Model as Fast8Model
 from models.hybrid.model import Model as HybridModel
 
 ROOT = Path(__file__).resolve().parent
 AUDIO_EXTENSIONS = {".wav", ".flac", ".ogg", ".mp3", ".m4a"}
-MODELS = ("discriminative", "hybrid")
+MODELS = {
+    "discriminative": (DiscriminativeModel, "train_48_discriminative.toml"),
+    "hybrid": (HybridModel.for_resume, "train_48_hybrid.toml"),
+    "fast8": (Fast8Model, "train_8_fast.toml"),
+}
 
 
 class WholeFileEnhancer:
@@ -42,10 +47,9 @@ class WholeFileEnhancer:
                 else "mps" if torch.backends.mps.is_available() else "cpu"
             )
         self.device = torch.device(device)
+        build_model, default_config = MODELS[model]
         self.config_path = (
-            Path(config or ROOT / "models" / model / f"train_48_{model}.toml")
-            .expanduser()
-            .resolve()
+            Path(config or ROOT / "models" / model / default_config).expanduser().resolve()
         )
         self.checkpoint_path = Path(checkpoint).expanduser().resolve()
         settings = toml.load(str(self.config_path))
@@ -57,11 +61,10 @@ class WholeFileEnhancer:
         torch.set_float32_matmul_precision("highest")
         torch.backends.cudnn.enabled = settings["meta"]["cudnn_enable"]
         torch.backends.cudnn.allow_tf32 = False
+        self.model = build_model(**args)
         if model == "hybrid":
-            self.model = HybridModel.for_resume(**args)
             self.hop_length = self.model.stage1_hop_length
         else:
-            self.model = DiscriminativeModel(**args)
             self.grid = dict(
                 n_fft=acoustics["n_fft"],
                 hop_length=self.hop_length,
@@ -80,8 +83,9 @@ class WholeFileEnhancer:
         if samples.ndim != 1 or not samples.size or not np.isfinite(samples).all():
             raise ValueError("Expected a nonempty mono waveform with finite samples.")
         original_length = len(samples)
+        # Fast8 uses the original recording boundaries for its centered STFT.
         padding = -original_length % self.hop_length
-        if padding:
+        if padding and self.kind != "fast8":
             samples = np.pad(samples, (0, padding))
         noisy = torch.from_numpy(np.ascontiguousarray(samples)).unsqueeze(0).to(self.device)
 
@@ -103,8 +107,9 @@ class WholeFileEnhancer:
                     spectrum.real * mask[..., 0], spectrum.imag * mask[..., 0]
                 )
             else:
-                magnitude = torch.linalg.vector_norm(mask, dim=-1, keepdim=True)
-                mask = mask / magnitude.clamp_min(1.0)
+                if self.kind == "discriminative":
+                    magnitude = torch.linalg.vector_norm(mask, dim=-1, keepdim=True)
+                    mask = mask / magnitude.clamp_min(1.0)
                 predicted = torch.complex(
                     *complex_mul(spectrum.real, spectrum.imag, mask[..., 0], mask[..., 1])
                 )
