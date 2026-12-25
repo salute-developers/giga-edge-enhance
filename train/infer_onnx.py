@@ -13,7 +13,7 @@ import numpy as np
 import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ("hybrid48", "quality48")
+MODELS = ("hybrid48", "quality48", "fast8")
 
 
 def _find_cli(path: Path | None) -> Path:

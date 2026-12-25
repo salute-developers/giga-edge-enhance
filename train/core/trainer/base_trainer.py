@@ -253,9 +253,10 @@ class BaseTrainer:
         library_dir = Path(__file__).resolve().parents[1]
         project_dir = library_dir.parent
         recipe_dir = Path(getfile(type(self))).resolve().parent
-        sources = [project_dir / "requirements.txt", project_dir / "models" / "__init__.py"]
+        sources = [project_dir / "requirements.txt"]
+        sources.extend((project_dir / "models").glob("*.py"))
         sources.extend(library_dir.rglob("*.py"))
-        for directory in {project_dir / "models" / "discriminative", recipe_dir}:
+        for directory in {project_dir / "models" / "quality48", recipe_dir}:
             sources.extend(directory.glob("*.py"))
             sources.extend(directory.glob("*.toml"))
 

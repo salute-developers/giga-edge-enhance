@@ -10,7 +10,7 @@ from torch.cuda.amp import autocast
 
 from core.acoustics.mask import decompress_cIRM
 from core.utils import load_training_checkpoint as load_checkpoint
-from models.discriminative.model import Model as DiscriminativeModel
+from models.quality48.model import Model as DiscriminativeModel
 
 from .generator import ResidualTFGenerator
 

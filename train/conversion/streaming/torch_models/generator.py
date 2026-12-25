@@ -3,8 +3,8 @@
 import torch
 import torch.nn as nn
 
-from models.hybrid.generator import CrossBandFrequencyBlock, _mel_matrices
-from models.hybrid.generator import NarrowBandGRUBlock as TrainingGRUBlock
+from models.hybrid48.generator import CrossBandFrequencyBlock, _mel_matrices
+from models.hybrid48.generator import NarrowBandGRUBlock as TrainingGRUBlock
 
 
 class NarrowBandGRUBlock(TrainingGRUBlock):
