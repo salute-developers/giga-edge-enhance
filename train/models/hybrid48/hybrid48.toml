@@ -5,7 +5,7 @@ seed = 2026
 use_amp = false
 amp_dtype = "bfloat16"
 cudnn_enable = true
-config_path = "models/hybrid/train_48_hybrid.toml"
+config_path = "models/hybrid48/hybrid48.toml"
 global_rank = 0
 
 [acoustics]
@@ -128,8 +128,7 @@ sr = 48000
 simple_mask = false
 
 [model.args]
-# Use a discriminative checkpoint for Stage 1. See README for a full hybrid warm start.
-stage1_checkpoint = ""  # Set this to your trained discriminative checkpoint.
+stage1_checkpoint = ""  # Set this to your trained quality48 checkpoint.
 stage1_use_ema = false
 stage1_strict = true
 generator_checkpoint = ""

@@ -1,4 +1,4 @@
-"""Enhance recordings with a discriminative or hybrid PyTorch checkpoint."""
+"""Enhance recordings with an 8 kHz or 48 kHz PyTorch checkpoint."""
 
 import argparse
 import json
@@ -13,12 +13,17 @@ import torch
 from tqdm.auto import tqdm
 
 from core.acoustics.mask import complex_mul, decompress_cIRM
-from models.discriminative.model import Model as DiscriminativeModel
-from models.hybrid.model import Model as HybridModel
+from models.quality48.model import Model as Quality48Model
+from models.fast8.model import Model as Fast8Model
+from models.hybrid48.model import Model as Hybrid48Model
 
 ROOT = Path(__file__).resolve().parent
 AUDIO_EXTENSIONS = {".wav", ".flac", ".ogg", ".mp3", ".m4a"}
-MODELS = ("discriminative", "hybrid")
+MODELS = {
+    "quality48": (Quality48Model, "quality48.toml"),
+    "hybrid48": (Hybrid48Model.for_resume, "hybrid48.toml"),
+    "fast8": (Fast8Model, "fast8.toml"),
+}
 
 
 class WholeFileEnhancer:
@@ -42,10 +47,9 @@ class WholeFileEnhancer:
                 else "mps" if torch.backends.mps.is_available() else "cpu"
             )
         self.device = torch.device(device)
+        build_model, default_config = MODELS[model]
         self.config_path = (
-            Path(config or ROOT / "models" / model / f"train_48_{model}.toml")
-            .expanduser()
-            .resolve()
+            Path(config or ROOT / "models" / model / default_config).expanduser().resolve()
         )
         self.checkpoint_path = Path(checkpoint).expanduser().resolve()
         settings = toml.load(str(self.config_path))
@@ -57,11 +61,10 @@ class WholeFileEnhancer:
         torch.set_float32_matmul_precision("highest")
         torch.backends.cudnn.enabled = settings["meta"]["cudnn_enable"]
         torch.backends.cudnn.allow_tf32 = False
-        if model == "hybrid":
-            self.model = HybridModel.for_resume(**args)
+        self.model = build_model(**args)
+        if model == "hybrid48":
             self.hop_length = self.model.stage1_hop_length
         else:
-            self.model = DiscriminativeModel(**args)
             self.grid = dict(
                 n_fft=acoustics["n_fft"],
                 hop_length=self.hop_length,
@@ -80,13 +83,14 @@ class WholeFileEnhancer:
         if samples.ndim != 1 or not samples.size or not np.isfinite(samples).all():
             raise ValueError("Expected a nonempty mono waveform with finite samples.")
         original_length = len(samples)
+        # Fast8 uses the original recording boundaries for its centered STFT.
         padding = -original_length % self.hop_length
-        if padding:
+        if padding and self.kind != "fast8":
             samples = np.pad(samples, (0, padding))
         noisy = torch.from_numpy(np.ascontiguousarray(samples)).unsqueeze(0).to(self.device)
 
         stage1 = None
-        if self.kind == "hybrid":
+        if self.kind == "hybrid48":
             outputs = self.model(noisy, stage1_amp_enabled=False)
             enhanced = outputs["enhanced_waveform"]
             if return_stage1:
@@ -103,8 +107,9 @@ class WholeFileEnhancer:
                     spectrum.real * mask[..., 0], spectrum.imag * mask[..., 0]
                 )
             else:
-                magnitude = torch.linalg.vector_norm(mask, dim=-1, keepdim=True)
-                mask = mask / magnitude.clamp_min(1.0)
+                if self.kind == "quality48":
+                    magnitude = torch.linalg.vector_norm(mask, dim=-1, keepdim=True)
+                    mask = mask / magnitude.clamp_min(1.0)
                 predicted = torch.complex(
                     *complex_mul(spectrum.real, spectrum.imag, mask[..., 0], mask[..., 1])
                 )
@@ -172,8 +177,8 @@ def enhance_folder(
     output = Path(output_dir).expanduser().resolve()
     destinations = [output]
     if stage1_output_dir is not None:
-        if model != "hybrid":
-            raise ValueError("A separate stage 1 output applies only to the hybrid model.")
+        if model != "hybrid48":
+            raise ValueError("A separate stage 1 output applies only to the hybrid48 model.")
         stage1_output = Path(stage1_output_dir).expanduser().resolve()
         if output.is_relative_to(stage1_output) or stage1_output.is_relative_to(output):
             raise ValueError("Enhanced and stage 1 output directories must be separate.")
@@ -230,7 +235,7 @@ def main() -> None:
     )
     parser.add_argument("--device", default="auto", help="auto, cpu, mps or cuda[:index].")
     parser.add_argument(
-        "--stage1-output-dir", type=Path, help="Also save the hybrid's first-stage audio."
+        "--stage1-output-dir", type=Path, help="Also save the first-stage audio for hybrid48."
     )
     args = parser.parse_args()
     manifest = enhance_folder(

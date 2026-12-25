@@ -7,7 +7,7 @@ import torch.nn as nn
 import torchaudio as audio
 
 from models.base import BaseModel
-from models.discriminative.model import SNREmbedding as TrainingSNREmbedding
+from models.quality48.model import SNREmbedding as TrainingSNREmbedding
 
 from .sequence_model import StreamingSequenceModel
 

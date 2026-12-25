@@ -1,4 +1,4 @@
-"""Prepare the RNNoise training data for the 48 kHz models."""
+"""Prepare RNNoise training and validation audio for the 8 kHz and 48 kHz models."""
 
 import argparse
 import csv
@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import numpy as np
 import requests
 import soundfile as sf
+import soxr
 import tomllib
 from filelock import FileLock
 from requests.adapters import HTTPAdapter
@@ -137,6 +138,8 @@ def mix_at_snr(clean, noise, snr_db):
 
 
 def prepare_validation(out, speech, background, foreground):
+    fast8_clean = out / "validation/clean_8k"
+    fast8_clean.mkdir()
     with (out / "lists/validation.tsv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
         writer.writerow(("noisy_path", "clean_path", "group"))
@@ -150,6 +153,10 @@ def prepare_validation(out, speech, background, foreground):
             noisy_path = Path("validation/noisy") / name
             sf.write(out / clean_path, reference, SAMPLE_RATE, subtype="PCM_16")
             sf.write(out / noisy_path, noisy, SAMPLE_RATE, subtype="PCM_16")
+            # Use the same PCM16 reference and resampler as the validation loader.
+            clean_pcm, _ = sf.read(out / clean_path, dtype="float32")
+            clean_8k = soxr.resample(clean_pcm, SAMPLE_RATE, 8000, quality="HQ")
+            wavfile.write(fast8_clean / name, 8000, clean_8k)
             writer.writerow(
                 (
                     (LIST_ROOT / noisy_path).as_posix(),
@@ -231,6 +238,9 @@ def main() -> None:
             sources = {
                 key: args.source_dir / Path(urlsplit(url).path).name for key, url in urls.items()
             }
+            legacy_background = args.source_dir / "background_noise.sw"
+            if not sources["background"].is_file() and legacy_background.is_file():
+                sources["background"] = legacy_background
         out = Path(work)
         speech, noise, rirs, pairs = prepare(sources, out)
         publish(out)
