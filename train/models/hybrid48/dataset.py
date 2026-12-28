@@ -4,6 +4,7 @@ import numpy as np
 from scipy import signal
 
 from core.acoustics.feature import (
+    SNR_BANDS,
     active_rms,
     prevent_clipping_pair,
     sample_snr,
@@ -22,6 +23,14 @@ from core.dataset.list_dataset import NULL_SAVER, AudioListDataset
 class Dataset(AudioListDataset):
     """Hybrid clean/noise/RIR mixing with true RMS normalization."""
 
+    def __init__(self, *args, snr_bands=SNR_BANDS, **kwargs):
+        super().__init__(*args, **kwargs)
+        if any(p <= 0 or lo > hi for p, lo, hi in snr_bands) or not np.isclose(
+            sum(p for p, _, _ in snr_bands), 1.0
+        ):
+            raise ValueError("Invalid SNR distribution")
+        self.snr_bands = snr_bands
+
     def _load_audio(self, source, res_type=None, *, item, role):
         audio = super()._load_audio(source, res_type, item=item, role=role)
         self._assert_finite_audio(audio, role=role, item=item, source=source)
@@ -36,6 +45,7 @@ class Dataset(AudioListDataset):
             clean,
             noise,
             rir=self._load_rir(item) if use_reverb else None,
+            snr_bands=self.snr_bands,
             noise_only_probability=self.noise_only_probability,
             saver=saver,
             use_compress=use_compress,
@@ -64,6 +74,7 @@ class Dataset(AudioListDataset):
         codec_aug_cfg=None,
         noise_floor_aug_cfg=None,
         floor_noise_y=None,
+        snr_bands=SNR_BANDS,
     ):
         saver = saver or NULL_SAVER
 
@@ -98,7 +109,7 @@ class Dataset(AudioListDataset):
             return noisy_y.astype(np.float32), clean_target.astype(np.float32)
 
         if snr_db is None:
-            snr_db = sample_snr()
+            snr_db = sample_snr(bands=snr_bands)
         saver.snr_db = snr_db
 
         noise_r = active_rms(noise_y, eps=eps)
