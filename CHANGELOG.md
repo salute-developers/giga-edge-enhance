@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/salute-developers/giga-edge-enhance/compare/v1.0.1...v1.1.0) (2026-12-31)
+
+
+### Features
+
+* **models:** update Hybrid48 weights and configure training SNR distribution ([55e70d8](https://github.com/salute-developers/giga-edge-enhance/commit/55e70d8a9db85dd5df852d358b71a832c31f66fa))
+* **train:** add Fast8 training and inference ([6097214](https://github.com/salute-developers/giga-edge-enhance/commit/6097214bec808f1e171b42b1e0b1741cbd8c3c85))
+* **train:** add training, conversion, inference and evaluation pipelines ([34530e3](https://github.com/salute-developers/giga-edge-enhance/commit/34530e36ff460ff953076fd78365ab15187dfb21))
+
+
+### Bug Fixes
+
+* **ci:** skip ccache installation on Intel macOS runners ([4ee86d1](https://github.com/salute-developers/giga-edge-enhance/commit/4ee86d1d8e1a427873af0be3ef7e2c33773e068c))
+
 ## [1.0.1](https://github.com/salute-developers/giga-edge-enhance/compare/v1.0.0...v1.0.1) (2026-12-08)
 
 
