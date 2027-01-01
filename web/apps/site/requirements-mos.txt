@@ -1,8 +1,8 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 
-librosa==1.0.1
-numpy==2.5.5
+librosa==1.1.0
+numpy==2.6.0
 requests==2.34.2
-torch==2.15.0+cpu
+torch==2.16.0+cpu
 torchaudio==2.11.1+cpu
 torchmetrics==1.9.0
